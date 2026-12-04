@@ -6,7 +6,7 @@ import java.util.List;
 
 public final class PlayerSources {
     public static final List<String> ALL = Collections.unmodifiableList(Arrays.asList(
-        "Vidsrc.to", "VidLink", "2Embed", "Vsrc", "SuperEmbed", "Embed.su"));
+        "BingeAPI", "VidLink", "Vidsrc.to"));
 
     public static boolean supports(String source, String id) {
         return ALL.contains(source) && (!"VidLink".equals(source) || id.matches("\\d+"));
@@ -27,14 +27,8 @@ public final class PlayerSources {
         switch (source) {
             case "VidLink":
                 return "https://vidlink.pro/" + kind + "/" + id + suffix;
-            case "Vsrc":
-                return "https://vidsrc.xyz/embed/" + kind + "?" + (id.startsWith("tt") ? "imdb=" : "tmdb=") + id + (tv ? "&season=" + season + "&episode=" + episode : "");
-            case "2Embed":
-                return tv ? "https://www.2embed.cc/embedtv/" + id + "&s=" + season + "&e=" + episode : "https://www.2embed.cc/embed/" + id;
-            case "SuperEmbed":
-                return "https://multiembed.mov/?video_id=" + id + (id.startsWith("tt") ? "" : "&tmdb=1") + (tv ? "&s=" + season + "&e=" + episode : "");
-            case "Embed.su":
-                return "https://embed.su/embed/" + kind + "/" + id + suffix;
+            case "BingeAPI":
+                return "https://bingeapi.st/embed/" + kind + "/" + id + suffix;
             default:
                 return "https://vidsrc.to/embed/" + kind + "/" + id + suffix;
         }
