@@ -7,6 +7,75 @@
     tools:context=".MainActivity"
     tools:background="@color/background">
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/CineText"
+            android:text="@string/front_row"
+            android:textSize="9sp"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="@color/accent"
+            android:letterSpacing="0.16" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/heading"
+                    style="@style/CineText"
+                    android:textSize="24sp"
+                    android:fontFamily="sans-serif-black"
+                    android:accessibilityHeading="true"
+                    tools:text="Worth watching" />
+
+                <TextView
+                    android:id="@+id/count"
+                    style="@style/CineText"
+                    android:layout_marginTop="6dp"
+                    android:textSize="12sp"
+                    android:textColor="@color/text_secondary"
+                    tools:text="24 titles" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/genre_button"
+                style="@style/CineButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:minWidth="0dp"
+                android:maxWidth="156dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:background="@drawable/bg_genre_filter"
+                android:drawableEnd="@drawable/ic_filter_chevron"
+                android:drawablePadding="8dp"
+                android:drawableTint="@color/genre_filter_text"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/genre_filter_text"
+                android:text="@string/all_genres" />
+        </LinearLayout>
+
+    </LinearLayout>
+
     <FrameLayout
         android:id="@+id/hero"
         android:layout_width="match_parent"
@@ -98,34 +167,7 @@
         android:layout_height="wrap_content"
         android:paddingStart="6dp"
         android:paddingEnd="6dp"
-        android:paddingTop="24dp"
-        android:paddingBottom="16dp"
         android:orientation="vertical">
-
-        <TextView
-            style="@style/CineText"
-            android:text="@string/front_row"
-            android:textSize="9sp"
-            android:fontFamily="sans-serif-medium"
-            android:textColor="@color/accent"
-            android:letterSpacing="0.16" />
-
-        <TextView
-            android:id="@+id/heading"
-            style="@style/CineText"
-            android:layout_marginTop="8dp"
-            android:textSize="24sp"
-            android:fontFamily="sans-serif-black"
-            android:accessibilityHeading="true"
-            tools:text="Worth watching" />
-
-        <TextView
-            android:id="@+id/count"
-            style="@style/CineText"
-            android:layout_marginTop="6dp"
-            android:textSize="12sp"
-            android:textColor="@color/text_secondary"
-            tools:text="24 titles · picked for your screen" />
 
         <TextView
             android:id="@+id/notice"

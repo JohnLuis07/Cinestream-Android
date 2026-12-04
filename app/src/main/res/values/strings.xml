@@ -75,4 +75,12 @@
     <string name="state_loading_body">Finding something worth your time…</string>
     <string name="catalog_not_ready">Movie listings are temporarily unavailable. Explore Series or try again shortly.</string>
     <string name="catalog_partial">Some listings are unavailable. Here is what we could find.</string>
+    <string name="genre">Genre</string>
+    <string name="all_genres">All genres</string>
+    <string name="genre_selection">Genre: %1$s</string>
+    <string name="search_movies">Search movies…</string>
+    <string name="search_tv">Search TV shows…</string>
+    <string name="suggestion_movie">Movie</string>
+    <string name="suggestion_tv">TV show</string>
+    <string name="suggestion_title">%1$s · %2$s</string>
 </resources>

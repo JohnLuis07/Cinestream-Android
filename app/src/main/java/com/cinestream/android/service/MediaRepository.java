@@ -5,6 +5,7 @@ import android.text.Html;
 import com.cinestream.android.BuildConfig;
 import com.cinestream.android.model.CatalogState;
 import com.cinestream.android.model.Episode;
+import com.cinestream.android.model.Genre;
 import com.cinestream.android.model.MediaItem;
 import com.cinestream.android.model.ShowDetails;
 
@@ -27,36 +28,36 @@ import java.util.TreeSet;
 public final class MediaRepository {
     private final ApiClient api = new ApiClient();
 
-    public CatalogState catalog(String filter, String query) throws Exception {
+    public CatalogState catalog(String filter, String query, Genre genre) throws Exception {
         Map<String, MediaItem> items = new LinkedHashMap<>();
         List<String> notices = new ArrayList<>();
         String tmdbFailure = null;
         boolean tmdbSucceeded = false;
         boolean alternativeSucceeded = false;
         try {
-            String path = query.isEmpty() ? "/trending/" + filter + "/day"
-                : "/search/" + ("all".equals(filter) ? "multi" : filter);
-            JSONArray raw = api.tmdb(path, query.isEmpty() ? "" : "query=" + ApiClient.encode(query)).optJSONArray("results");
-            if (raw != null) {
-                for (int i = 0; i < raw.length(); i++) {
-                    JSONObject entry = raw.getJSONObject(i);
-                    String type = entry.optString("media_type", filter);
-                    if (!"movie".equals(type) && !"tv".equals(type)) {
-                        continue;
-                    }
-                    if (!"all".equals(filter) && !filter.equals(type)) {
-                        continue;
-                    }
-                    put(items, fromTmdb(entry, type));
+            if (query.isEmpty() && genre != Genre.ALL) {
+                if (!"tv".equals(filter)) {
+                    discoverGenre(items, "movie", genre);
                 }
+                if (!"movie".equals(filter)) {
+                    discoverGenre(items, "tv", genre);
+                }
+            } else {
+                String path = query.isEmpty() ? "/trending/" + filter + "/day" : searchPath(filter);
+                String params = query.isEmpty() ? "" : "query=" + ApiClient.encode(query);
+                addTmdb(items, api.tmdb(path, params).optJSONArray("results"), filter, genre);
             }
             tmdbSucceeded = true;
         } catch (Exception error) {
             tmdbFailure = error.getMessage();
         }
 
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException();
+        }
+
         // OMDb supplements title search; IMDb IDs remain distinct from TMDB IDs.
-        if (!query.isEmpty() && !BuildConfig.OMDB_API_KEY.isEmpty()) {
+        if (!query.isEmpty() && genre == Genre.ALL && !BuildConfig.OMDB_API_KEY.isEmpty()) {
             try {
                 String kind = "all".equals(filter) ? "" : "&type=" + ("tv".equals(filter) ? "series" : "movie");
                 JSONObject result = (JSONObject) api.get("https://www.omdbapi.com/?apikey="
@@ -92,13 +93,7 @@ public final class MediaRepository {
 
         if (!"movie".equals(filter) && (!tmdbSucceeded || items.isEmpty())) {
             try {
-                JSONArray raw = (JSONArray) api.maze(query.isEmpty() ? "/schedule" : "/search/shows?q=" + ApiClient.encode(query));
-                for (int i = 0; i < raw.length(); i++) {
-                    JSONObject show = raw.getJSONObject(i).optJSONObject("show");
-                    if (show != null) {
-                        put(items, fromMaze(show));
-                    }
-                }
+                addMaze(items, query, genre);
                 notices.add(query.isEmpty() ? "TV schedule from TVmaze." : "TV search results from TVmaze.");
                 alternativeSucceeded = true;
             } catch (Exception error) {
@@ -124,6 +119,127 @@ public final class MediaRepository {
             result = new ArrayList<>(result.subList(0, 60));
         }
         return new CatalogState(filter, query, false, result, join(notices), null);
+    }
+
+    public List<MediaItem> suggestTitles(String filter, String query) throws Exception {
+        Map<String, MediaItem> items = new LinkedHashMap<>();
+        if (api.hasTmdb()) {
+            try {
+                JSONArray raw = api.tmdb(searchPath(filter), "query=" + ApiClient.encode(query))
+                    .optJSONArray("results");
+                addTmdb(items, raw, filter, Genre.ALL);
+                return firstSuggestions(items);
+            } catch (IOException ignored) {
+                // Use TVmaze when TMDB search is unavailable.
+            }
+        }
+        if (!"movie".equals(filter)) {
+            addMaze(items, query, Genre.ALL);
+        }
+        return firstSuggestions(items);
+    }
+
+    private static List<MediaItem> firstSuggestions(Map<String, MediaItem> items) {
+        List<MediaItem> titles = new ArrayList<>(items.values());
+        return titles.subList(0, Math.min(titles.size(), 6));
+    }
+
+    private static String searchPath(String filter) {
+        return "/search/" + ("all".equals(filter) ? "multi" : filter);
+    }
+
+    private void discoverGenre(Map<String, MediaItem> items, String type, Genre genre) throws Exception {
+        String params = "sort_by=popularity.desc";
+        int id = genre.idFor(type);
+        if (id != 0) {
+            params += "&with_genres=" + id;
+        } else if ("tv".equals(type) && !genre.tvKeyword.isEmpty()) {
+            JSONArray tags = api.tmdb("/search/keyword", "query=" + genre.tvKeyword).optJSONArray("results");
+            List<String> ids = new ArrayList<>();
+            for (int i = 0; tags != null && i < tags.length(); i++) {
+                JSONObject tag = tags.getJSONObject(i);
+                if (matchesKeyword(tag, genre.tvKeyword)) {
+                    ids.add(tag.getString("id"));
+                }
+            }
+            if (ids.isEmpty()) {
+                return;
+            }
+            params += "&with_keywords=" + ApiClient.encode(String.join("|", ids));
+        } else {
+            return;
+        }
+        addTmdb(items, api.tmdb("/discover/" + type, params).optJSONArray("results"), type, Genre.ALL);
+    }
+
+    private void addTmdb(Map<String, MediaItem> items, JSONArray raw, String filter, Genre genre) throws Exception {
+        for (int i = 0; raw != null && i < raw.length(); i++) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException();
+            }
+            JSONObject entry = raw.getJSONObject(i);
+            String type = entry.optString("media_type", filter);
+            if (("movie".equals(type) || "tv".equals(type))
+                    && ("all".equals(filter) || filter.equals(type))
+                    && matchesTmdbGenre(entry, type, genre)) {
+                put(items, fromTmdb(entry, type));
+            }
+        }
+    }
+
+    private boolean matchesTmdbGenre(JSONObject entry, String type, Genre genre) throws Exception {
+        if (genre == Genre.ALL) {
+            return true;
+        }
+        int id = genre.idFor(type);
+        if (id != 0) {
+            JSONArray ids = entry.optJSONArray("genre_ids");
+            for (int i = 0; ids != null && i < ids.length(); i++) {
+                if (ids.optInt(i) == id) {
+                    return true;
+                }
+            }
+        } else if ("tv".equals(type) && !genre.tvKeyword.isEmpty() && entry.optLong("id") > 0) {
+            try {
+                JSONArray tags = api.tmdb("/tv/" + entry.optLong("id") + "/keywords", "").optJSONArray("results");
+                for (int i = 0; tags != null && i < tags.length(); i++) {
+                    if (matchesKeyword(tags.getJSONObject(i), genre.tvKeyword)) {
+                        return true;
+                    }
+                }
+            } catch (IOException ignored) {
+                // A title without verifiable keywords does not match.
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesKeyword(JSONObject tag, String keyword) {
+        String[] words = tag.optString("name").toLowerCase(Locale.ROOT).split("[\\s-]+");
+        return words.length > 0 && keyword.equals(words[words.length - 1]);
+    }
+
+    private void addMaze(Map<String, MediaItem> items, String query, Genre genre) throws Exception {
+        JSONArray raw = (JSONArray) api.maze(query.isEmpty() ? "/schedule" : "/search/shows?q=" + ApiClient.encode(query));
+        for (int i = 0; i < raw.length(); i++) {
+            JSONObject show = raw.getJSONObject(i).optJSONObject("show");
+            if (show != null && matchesMazeGenre(show, genre)) {
+                put(items, fromMaze(show));
+            }
+        }
+    }
+
+    private static boolean matchesMazeGenre(JSONObject show, Genre genre) {
+        if (genre == Genre.ALL) {
+            return true;
+        }
+        JSONArray genres = show.optJSONArray("genres");
+        for (int i = 0; genres != null && i < genres.length(); i++) {
+            if (genre.label.equalsIgnoreCase(genres.optString(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public ShowDetails show(String id) throws Exception {

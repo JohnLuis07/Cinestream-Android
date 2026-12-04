@@ -15,6 +15,7 @@ import com.cinestream.android.databinding.ItemCatalogFooterBinding;
 import com.cinestream.android.databinding.ItemCatalogHeaderBinding;
 import com.cinestream.android.databinding.ItemMediaBinding;
 import com.cinestream.android.model.CatalogState;
+import com.cinestream.android.model.Genre;
 import com.cinestream.android.model.MediaItem;
 import com.cinestream.android.utils.ImageLoader;
 
@@ -30,9 +31,12 @@ public final class CatalogAdapter extends RecyclerView.Adapter<RecyclerView.View
         void watch(MediaItem item);
 
         void retry();
+
+        void chooseGenre();
     }
 
     private final Actions actions;
+    private Genre genre = Genre.ALL;
     private CatalogState state = new CatalogState("all", "", true, Collections.emptyList(), "", null);
 
     public CatalogAdapter(Actions actions) {
@@ -40,8 +44,9 @@ public final class CatalogAdapter extends RecyclerView.Adapter<RecyclerView.View
         setStateRestorationPolicy(StateRestorationPolicy.PREVENT);
     }
 
-    public void submit(CatalogState state) {
+    public void submit(CatalogState state, Genre genre) {
         this.state = state;
+        this.genre = genre;
         setStateRestorationPolicy(state.loading ? StateRestorationPolicy.PREVENT : StateRestorationPolicy.ALLOW);
         notifyDataSetChanged();
     }
@@ -93,6 +98,11 @@ public final class CatalogAdapter extends RecyclerView.Adapter<RecyclerView.View
             binding.heading.setText(state.query.isEmpty() ? context.getString(heading) : context.getString(R.string.search_heading, state.query));
             binding.count.setText(state.loading || state.error != null ? context.getString(R.string.catalog_subtitle)
                 : context.getString(R.string.title_count, state.items.size()));
+            String genreLabel = genre == Genre.ALL ? context.getString(R.string.all_genres) : genre.label;
+            binding.genreButton.setText(genreLabel);
+            binding.genreButton.setSelected(genre != Genre.ALL);
+            binding.genreButton.setContentDescription(context.getString(R.string.genre_selection, genreLabel));
+            binding.genreButton.setOnClickListener(view -> actions.chooseGenre());
             String notice = state.notice.contains("credentials") || state.notice.contains("local.properties")
                 || state.notice.contains("API key") ? context.getString(R.string.catalog_partial) : state.notice;
             binding.notice.setText(notice);
